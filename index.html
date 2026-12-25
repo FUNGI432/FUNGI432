@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Fungi432, days online</title>
+<meta name="description" content="Every day I was active on GitHub in the last year, as ink you can push around.">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #c6ff00; font: 500 18px/1.4 system-ui, sans-serif; }
+  body { display: grid; place-content: center; gap: 20px; grid-template-columns: min(1220px, 100vw); }
+  svg { display: block; width: 100%; overflow: visible; cursor: none; touch-action: pan-y; }
+  p { margin: 0 3%; min-height: 1.4em; } a { color: inherit; }
+</style>
+<main></main>
+<p aria-live="polite">Move over the ink.</p>
+<p><a href="https://github.com/FUNGI432">Back to my GitHub</a></p>
+<script type="module">
+  // the same drawing as the README, but here a script is allowed, so the ink can feel the pointer
+  const main = document.querySelector("main"), say = document.querySelector("p");
+  const res = await fetch("assets/stats.svg", { cache: "no-cache" });
+  if (!res.ok) say.textContent = "The drawing did not load. Try again in a minute.";
+  else {
+    main.innerHTML = await res.text();
+    const svg = main.querySelector("svg"), group = svg.querySelector("#blots"), at = (c, k) => +c.getAttribute(k);
+    const blots = [...group.querySelectorAll(".on")].map((el) => ({ el, x: at(el, "cx"), y: at(el, "cy"), dx: 0, dy: 0, vx: 0, vy: 0 }));
+    const days = [...svg.querySelectorAll("[data-day]")].map((el) => ({ x: at(el, "cx"), y: at(el, "cy"), n: +el.dataset.n, day: el.dataset.day }));
+    const me = group.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "circle")); me.setAttribute("r", 0); me.style.animation = "none";
+    const to = { x: 610, y: 280, on: false }, pos = { x: 610, y: 280, r: 0 };
+    svg.addEventListener("pointermove", (e) => {
+      const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+      if (!to.on) Object.assign(pos, { x: p.x, y: p.y });
+      Object.assign(to, { x: p.x, y: p.y, on: true });
+      const d = days.reduce((a, b) => (Math.hypot(b.x - p.x, b.y - p.y) < Math.hypot(a.x - p.x, a.y - p.y) ? b : a), days[0]);
+      if (d && Math.hypot(d.x - p.x, d.y - p.y) < 20) say.textContent = `${new Date(d.day + "T12:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}: ${d.n || "no"} contribution${d.n === 1 ? "" : "s"}`;
+    });
+    for (const type of ["pointerleave", "pointercancel"]) svg.addEventListener(type, () => (to.on = false));
+    requestAnimationFrame(function frame() {
+      pos.x += (to.x - pos.x) * 0.22; pos.y += (to.y - pos.y) * 0.22; pos.r += ((to.on ? 15 : 0) - pos.r) * 0.15;
+      me.setAttribute("cx", pos.x); me.setAttribute("cy", pos.y); me.setAttribute("r", pos.r.toFixed(2));
+      for (const b of blots) { // pushed away by the pointer, pulled home by a spring
+        const x = b.x + b.dx - pos.x, y = b.y + b.dy - pos.y, d = Math.hypot(x, y) || 1, push = to.on && d < 80 ? (1 - d / 80) * 4 : 0;
+        b.vx = (b.vx + (x / d) * push - b.dx * 0.06) * 0.84; b.vy = (b.vy + (y / d) * push - b.dy * 0.06) * 0.84; b.dx += b.vx; b.dy += b.vy;
+        b.el.setAttribute("cx", (b.x + b.dx).toFixed(1)); b.el.setAttribute("cy", (b.y + b.dy).toFixed(1));
+      }
+      requestAnimationFrame(frame);
+    });
+  }
+</script>
+</html>
